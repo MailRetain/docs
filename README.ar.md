@@ -1,196 +1,27 @@
-# MailRetain
+# توثيق MailRetain
 
-[English](https://github.com/MailRetain/docs/blob/main/README.md) · [Türkçe](https://github.com/MailRetain/docs/blob/main/README.tr.md) · [Deutsch](https://github.com/MailRetain/docs/blob/main/README.de.md) · **العربية**
+> **تم نقل التوثيق إلى [docs.mailretain.com/ar](https://docs.mailretain.com/ar/)**
+>
+> تُحدَّث جميع أدلة التثبيت وإعداد مصادر البريد ومراجع الأمان واستكشاف الأخطاء وسجل التغييرات الآن حصرياً عبر بوابة التوثيق الرسمية.
 
-نظام أرشفة بريد إلكتروني مؤسسي **مستضاف ذاتياً بالكامل (100% Self-Hosted)**، مشفّر، سريع البحث، وقابل للتحقق التشفيري.
-
-[الموقع الإلكتروني](https://mailretain.com) · [بوابة التراخيص](https://license.mailretain.com)
-
----
-
-## أبرز المزايا
-
-- **مصادر بريد للقراءة فقط:** Microsoft 365 (مزامنة Exchange Online بتتبع delta عبر Microsoft Graph)، وGoogle Workspace (عبر Gmail API والتفويض على مستوى النطاق)، وIMAP (باتصال TLS موثّق)، والتقاط فوري عبر **SMTP Journal**، واستيراد ملفات **EML / MBOX** التاريخية.
-- **بحث سريع وإزالة التكرار:** بحث نصي كامل عبر OpenSearch، وفهرسة مباشرة لمرفقات TXT/CSV، وخدمة **Apache Tika** معزولة اختيارياً للبحث داخل مرفقات PDF/DOCX، مع إزالة تلقائية للتكرار عبر بصمة `SHA-256` ومعاينة HTML معزولة بـ CSP وsandbox.
-- **تشفير متعدد الطبقات:** تُضغط كل رسالة ومرفق وتُشفّر بمفتاح DEK عشوائي مستقل بطول 256 بت (`sio` / DARE v2)، ثم يُغلّف المفتاح بـ `AES-256-GCM` باستخدام مفتاح `ARCHIVE_KEK` الخاص بك (256 بت). كما تُختم أسرار قاعدة البيانات بمفاتيح مشتقة عبر `HKDF-SHA256` ومربوطة بسياق الصف (AAD).
-- **نسخ احتياطي مشفّر متعدد الوجهات (Cron):** يبقى التخزين الأساسي سريعاً على القرص المحلي، بينما تعمل جداول Cron مستقلة لإرسال نسخ مشفّرة ومحقّقة السلامة إلى **القرص المحلي**، و**S3 (متوافق مع WORM)**، و**SMB/NAS**، و**FTP/FTPS**.
-- **الامتثال والأدلة القانونية:** سياسات الاحتفاظ، الحجز القانوني (Legal Hold)، فصل صارم للصلاحيات، حماية العمليات الحساسة بكلمة مرور + تحقق ثنائي TOTP 2FA، سجل تدقيق غير قابل للتعديل، وحزم أدلة موقّعة رقمياً بـ **Ed25519** (`manifest.json`، `signature.ed25519`، `message.eml`).
-- **واجهة متعددة اللغات:** العربية، الإنجليزية، التركية، والألمانية مع المظهر الفاتح والداكن.
+[English](https://docs.mailretain.com/) · [Türkçe](https://docs.mailretain.com/tr/) · [Deutsch](https://docs.mailretain.com/de/) · **العربية**
 
 ---
 
-## المتطلبات
+## روابط سريعة
 
-- **نظام التشغيل:** خادم Linux (`x86_64` أو `arm64`)
-- **البرمجيات:** Docker Engine، وDocker Compose v2 (`docker compose`)، وBash، و`curl`، و`openssl`
-- **العتاد:** الحد الأدنى 2 vCPU، ويُوصى بـ **4 GB+ RAM** (مع 1 GB RAM إضافية عند تفعيل Apache Tika) ومساحة قرص فارغة لا تقل عن **5 GiB** لبيانات Docker
-
----
-
-## التثبيت
-
-يُوزّع MailRetain كحزمة حاويات جاهزة (`ghcr.io/mailretain/mailretain`) عبر نص التثبيت الرسمي.
-
-### 1. التثبيت بأمر واحد
-
-يقوم نص التثبيت بتنزيل ملفات النشر المطلوبة والتحقق منها عبر `SHA256SUMS` ثم سحب صور Docker الرسمية وتشغيل الخدمات:
-
-```sh
-curl -fsSL https://mailreta.in/install.sh | bash
-```
-
-- يتم التثبيت في `/opt/mailretain` عند التشغيل بصلاحية `root`، أو في `~/mailretain` للمستخدم العادي. لتخصيص المسار يمكنك تحديد `MAILRETAIN_DIR=/srv/mailretain`.
-- لتثبيت إصدار محدد، عيّن `ARCHIVE_VERSION=v1.0.6` داخل ملف `.env` في مجلد التثبيت.
-- يتحقق النص من مساحة القرص وقيمة `vm.max_map_count` في Linux والاتصال عبر TLS ودقة الساعة (بفارق لا يتجاوز 120 ثانية). وفي التشغيل الأول يولّد قيماً عشوائية لـ `POSTGRES_PASSWORD` و`ARCHIVE_KEK` و`INSTALLATION_SEED` و`EVIDENCE_SEED` في `.env`. جميع المتغيرات موثّقة داخل `.env.example` في مجلد التثبيت.
-
-> **هام جداً — احفظ مفتاح `ARCHIVE_KEK` خارج الخادم:**
-> يقوم مفتاح `ARCHIVE_KEK` (بطول 256 بت) في `.env` بتشفير جميع الرسائل وأسرار قاعدة البيانات ومجموعات النسخ الاحتياطي. هذا المفتاح **لا يُضمّن أبداً** داخل النسخ الاحتياطية — ولا يمكن فك تشفيرها بدونه. احفظ نسخة منه في مدير كلمات المرور أو خزنة غير متصلة بالإنترنت.
-
-### 2. إنشاء المسؤول الأول وفتح الواجهة
-
-بعد انتهاء التثبيت، افتح رابط HTTPS الظاهر في الطرفية (`https://<server-ip>:8443` أو محلياً `https://localhost:8443`)، وأدخل رمز الإعداد ذي الاستخدام الواحد (صالح لساعة واحدة) لإنشاء حساب المسؤول الأول وتفعيل التحقق الثنائي TOTP 2FA.
-
-إذا احتجت إلى رمز إعداد جديد، شغّل الأمر التالي في مجلد التثبيت (يُلغي أي رمز سابق، ويتوقف تلقائياً بعد تسجيل المسؤول الأول):
-
-```sh
-docker compose exec archive /archive bootstrap-code
-```
-
-### 3. الشبكة وHTTPS والوكيل العكسي (Reverse Proxy)
-
-- افتراضياً يعمل HTTP العادي (`8080`) على `127.0.0.1` فقط، بينما يعمل HTTPS (`8443`) على جميع الواجهات (`ARCHIVE_BIND=0.0.0.0`) بشهادة TLS محلية.
-- ملفات تعريف ارتباط الجلسة تحمل السمة `Secure`، لذا تعمل واجهة الأرشيف ولوحة الإدارة عبر HTTPS فقط.
-- لاستخدام نطاق أو عنوان IP مخصص، اضبط `PUBLIC_HOST=archive.example.com` (أو `PUBLIC_URL` مع `TLS_HOSTS`) في `.env`.
-- عند التشغيل خلف Nginx أو Caddy أو Traefik أو Cloudflare Tunnel، عيّن `ARCHIVE_BIND=127.0.0.1` في `.env` ثم شغّل `docker compose up -d` لإغلاق الوصول المباشر إلى المنفذ `8443`.
-- مصادقة OpenSearch معطّلة للشبكة الداخلية لـ Compose فقط؛ لا تربط خدمات غير موثوقة بنفس الشبكة.
+- **التثبيت بأمر واحد:** [docs.mailretain.com/ar/getting-started/installation](https://docs.mailretain.com/ar/getting-started/installation/)
+- **مصادر البريد (M365 وGoogle Workspace وIMAP ويومية SMTP وEML/MBOX):** [docs.mailretain.com/ar/mail-sources/microsoft-365](https://docs.mailretain.com/ar/mail-sources/microsoft-365/)
+- **النسخ الاحتياطي والاستعادة:** [docs.mailretain.com/ar/administration/backups-and-restore](https://docs.mailretain.com/ar/administration/backups-and-restore/)
+- **الترقية والتراجع:** [docs.mailretain.com/ar/administration/upgrades-and-rollback](https://docs.mailretain.com/ar/administration/upgrades-and-rollback/)
+- **مرجع متغيرات البيئة:** [docs.mailretain.com/ar/reference/environment-variables](https://docs.mailretain.com/ar/reference/environment-variables/)
+- **سجل التغييرات:** [docs.mailretain.com/ar/changelog](https://docs.mailretain.com/ar/changelog/)
 
 ---
 
-## ملفات الخدمات الاختيارية (Compose Profiles)
+## الروابط
 
-يبدأ التثبيت الأساسي بخفة عبر `archive` و`postgres` و`opensearch`. ويمكنك تفعيل ميزات إضافية من مجلد التثبيت (`/opt/mailretain` أو `~/mailretain`) عبر ملفات Compose المرفقة:
-
-### البحث داخل مرفقات PDF وDOCX — خدمة Apache Tika المعزولة (`tika.yaml`)
-
-تُفهرس مرفقات TXT وCSV مباشرة بشكل افتراضي. لتفعيل البحث النصي داخل مرفقات **PDF وDOCX**، فعّل ملف Apache Tika المعزول:
-
-```sh
-docker compose -f compose.yaml -f tika.yaml up -d
-```
-
-- تعمل Tika داخل حاوية JVM مستقلة (`1 GB RAM / 1 vCPU`) ومعزولة ضمن شبكة `parsing` داخلية بلا إنترنت ونظام ملفات للقراءة فقط و`cap_drop: ALL` لحماية النظام من الملفات غير الموثوقة.
-- تكون معطّلة افتراضياً لتقليل استهلاك الموارد ومساحة الهجوم؛ وعند تفعيلها لاحقاً يمكنك إعادة بناء فهرس البحث من لوحة الإدارة لفهرسة مرفقات PDF/DOCX القديمة.
-
-### التقاط فوري عبر SMTP Journal (`journal.yaml`)
-
-لأرشفة الرسائل فور مرورها قبل أن يتمكن أي مستخدم من حذفها (يمكن ضبط `JOURNAL_BIND` و`JOURNAL_PORT` في `.env`):
-
-```sh
-docker compose -f compose.yaml -f journal.yaml up -d
-```
-
-### شهادة TLS المؤسسية (`tls.yaml`)
-
-لاستخدام شهادة مؤسستك بدلاً من الشهادة الموقّعة ذاتياً، ضع `cert.pem` (السلسلة الكاملة) و`key.pem` في مجلد قابل للقراءة للمستخدم `uid 10001` وحدّد `TLS_DIR`:
-
-```sh
-TLS_DIR=/etc/mailretain/tls docker compose -f compose.yaml -f tls.yaml up -d
-```
-
-### التحديث بنقرة واحدة من لوحة الإدارة (`updater.yaml`)
-
-لتفعيل الخدمة الجانبية التي تطبّق التحديثات الموقّعة رقمياً مباشرة من لوحة الإدارة:
-
-```sh
-docker compose -f compose.yaml -f updater.yaml up -d
-```
-
-> يمكن دمج أكثر من ملف معاً بتكرار المعامل `-f` (مثال: `docker compose -f compose.yaml -f tika.yaml -f journal.yaml up -d`).
-
----
-
-## الترخيص والتفعيل
-
-يعمل MailRetain فوراً **دون الحاجة لأي إعداد ترخيص**. آلية الترخيص منفصلة تماماً عن تشفير الأرشيف ولا تصل مطلقاً إلى بيانات بريدك.
-
-### النسخة المجانية (للأبد)
-
-يبدأ كل تثبيت جديد بالنسخة المجانية:
-
-- مجانية للأبد حتى **3 حسابات بريد نشطة** و**مستخدمَين للبوابة**.
-- **صفر اتصال خارجي** (تعمل مباشرة في الشبكات المعزولة Air-Gapped).
-- تشمل Microsoft 365 وGoogle Workspace وIMAP واستيراد EML/MBOX وبحث OpenSearch + Tika ونسخ Cron متعدد الوجهات وسياسات الاحتفاظ والحجز القانوني وحزم الأدلة الموقّعة و2FA.
-
-### الترخيص التجاري والمؤسسي
-
-عند الحاجة لسعة أكبر، يُحدّد الترخيص بدقة حسب عدد **حسابات البريد النشطة** و**مستخدمي البوابة** (مع خيار مستخدمين غير محدودين) ويفتح ميزة **SMTP Journal** الفورية دون قيود مصطنعة على المزايا.
-
-### خيارات التفعيل
-
-1. **التفعيل المتصل (موصى به):**
-   - يتم مباشرة من شاشة **الترخيص** في لوحة الإدارة أو عبر تعيين `LICENSE_ID` في `.env`.
-   - يقتصر الاتصال الخارجي مع `license.mailretain.com` على رقم الترخيص والمفتاح العام للتثبيت وبيانات الإيجار الموقّعة فقط — لا تغادر أي رسائل أو مرفقات أو بيانات مستخدمين خادمك أبداً.
-2. **التفعيل غير المتصل 100% (Air-Gapped):**
-   - للشبكات المعزولة تماماً عن الإنترنت، يمكن تحميل ملف ترخيص موقّع بـ Ed25519 عبر لوحة الإدارة أو من سطر الأوامر داخل مجلد التثبيت:
-     ```sh
-     # تصدير المفتاح العام للتثبيت
-     docker compose exec archive /archive license public
-
-     # التحقق من ملف الترخيص غير المتصل وتثبيته
-     docker compose exec -T archive /archive license verify < license.json
-     docker compose exec -T archive /archive license install < license.json
-
-     # عرض حالة الترخيص الحالية
-     docker compose exec archive /archive license status
-     ```
-
-### ماذا يحدث عند انتهاء صلاحية الترخيص؟
-
-- يتوقف **استيعاب الرسائل الجديدة فقط**.
-- يحتفظ المستخدمون المصرح لهم بوصول دائم إلى **القراءة، والبحث النصي الكامل، وتنزيل ملفات EML الأصلية، وتصدير حزم الأدلة الموقّعة، وإعادة الفهرسة، والنسخ الاحتياطية**.
-- لطلب عرض سعر أو تعديل السعة أو الدعم الفني، تفضل بزيارة [mailretain.com](https://mailretain.com) أو [license.mailretain.com](https://license.mailretain.com) أو مراسلتنا على `info@mailretain.com`.
-
----
-
-## تسجيل الدخول، الدخول المؤسسي الموحّد (OIDC) والاسترداد
-
-- **الدخول المؤسسي الموحّد (OIDC):** اضبط `OIDC_ISSUER` و`OIDC_CLIENT_ID` و`OIDC_CLIENT_SECRET` و`OIDC_REDIRECT_URL` في `.env` (متوافق مع Microsoft Entra ID وGoogle Workspace وKeycloak وOkta وغيرها) ثم شغّل `docker compose up -d`. تتطلب أدوار المسؤول إثبات MFA من مزوّد الهوية (اربط `OIDC_MFA_ACR` بسياق يفرض MFA حصراً). لا تحصل حسابات OIDC الجديدة على صلاحية الوصول لأي صندوق بريد تلقائياً.
-- **رمز الاسترداد المحلي:** لتسجيل الدخول كمسؤول أول حتى عند تعذّر الوصول لمزوّد الهوية، شغّل الأمر التالي في مجلد التثبيت:
-  ```sh
-  docker compose exec archive /archive recovery-code
-  ```
-  أدخل اسم المسؤول وكلمة المرور وهذا الرمز في المتصفح (صالح لمدة 15 دقيقة وللاستخدام مرة واحدة). تستمر جلسة المتصفح 8 ساعات. مصادقة HTTP Basic غير مدعومة.
-
----
-
-## الترقية، الإيقاف والرجوع لإصدار سابق
-
-تُشغّل جميع الأوامر التالية من داخل مجلد التثبيت (`/opt/mailretain` أو `~/mailretain`).
-
-### الترقية المتصلة الموقّعة
-
-يتحقق `upgrade.sh` من توقيع Ed25519 ومستودع الصور الموثوق وتوافق مخطط قاعدة البيانات، وينشئ نسخة احتياطية تلقائية قبل الترقية، ويعود تلقائياً للإصدار السابق إذا لم يصبح الإصدار الجديد جاهزاً:
-
-```sh
-./upgrade.sh --online
-```
-
-### الترقية غير المتصلة الموقّعة
-
-انقل الحزمة الموقّعة `mailretain-<version>-offline.tar.gz` إلى الخادم المعزول وفك ضغطها في مجلد فارغ ثم شغّل:
-
-```sh
-./upgrade.sh /full/path/to/bundle-dir "$PWD/release-public.pem"
-```
-
-### الإيقاف والرجوع اليدوي
-
-- يوقف الأمر `docker compose down` الحاويات والشبكة مع الحفاظ على وحدات التخزين الدائمة (`archive` و`backup` و`database` و`search`) وملف `.env`. لا تستخدم الخيار `-v` مطلقاً مع البيانات الحقيقية.
-- لإعادة التشغيل بنفس الصورة: `docker compose up -d --no-build`.
-- لحفظ الصورة الحالية قبل الترقية والرجوع إليها (عند توافق المخطط):
-  ```sh
-  docker tag "$(docker compose images -q archive)" mailretain:previous
-  # للرجوع:
-  docker tag mailretain:previous "$(docker compose config --images archive)"
-  docker compose up -d --no-build --force-recreate archive
-  ```
+- **الموقع الرسمي:** [mailretain.com](https://mailretain.com)
+- **التوثيق:** [docs.mailretain.com/ar](https://docs.mailretain.com/ar/)
+- **بوابة التراخيص:** [license.mailretain.com](https://license.mailretain.com)
+- **الدعم والترخيص:** `info@mailretain.com`
